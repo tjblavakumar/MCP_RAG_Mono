@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login — YODA</title>
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <style>
+      .login-wrapper {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 80vh;
+      }
+      .login-card {
+        background: #fff;
+        border-radius: 8px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+        padding: 2.5rem;
+        width: 100%;
+        max-width: 380px;
+      }
+      .login-card h2 {
+        margin: 0 0 0.5rem;
+        text-align: center;
+      }
+      .login-card p.subtitle {
+        text-align: center;
+        color: #666;
+        margin: 0 0 1.5rem;
+        font-size: 0.9rem;
+      }
+      .login-card label {
+        display: block;
+        margin-bottom: 0.4rem;
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+      .login-card input[type="text"] {
+        width: 100%;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        font-size: 1rem;
+        box-sizing: border-box;
+      }
+      .login-card button {
+        width: 100%;
+        padding: 0.7rem;
+        margin-top: 1rem;
+        background: #2563eb;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+      .login-card button:hover {
+        background: #1d4ed8;
+      }
+      .login-error {
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        border-radius: 4px;
+        padding: 0.6rem 0.75rem;
+        margin-bottom: 1rem;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="login-wrapper">
+      <div class="login-card">
+        <h2>YODA</h2>
+        <p class="subtitle">Your Own Data's Assistant</p>
+        <p class="subtitle" style="margin-top:-0.75rem;font-size:0.85rem;">Enter your User ID to continue</p>
+        {% if error %}
+        <div class="login-error">{{ error }}</div>
+        {% endif %}
+        <form method="post" action="/login">
+          <label for="user_id">User ID</label>
+          <input type="text" id="user_id" name="user_id" placeholder="e.g. admin" required autofocus />
+          <button type="submit">Sign In</button>
+        </form>
+      </div>
+    </div>
+  </body>
+</html>

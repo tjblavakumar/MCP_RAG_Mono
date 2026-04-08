@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}YODA{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  </head>
+  <body>
+    {% if request.session.get('user_id') %}
+    <div class="app-layout">
+      <!-- Left Navigation -->
+      <aside class="left-nav">
+        <div class="app-logo">
+          <h2>YODA</h2>
+          <p class="app-subtitle">Your Own Data's Assistant</p>
+        </div>
+        <nav class="left-nav-menu">
+          <a href="/chat" class="left-nav-item {% if request.path == '/chat' %}active{% endif %}">
+            <span class="nav-icon">💬</span>
+            <span>Chat</span>
+          </a>
+          {% if request.session.get('group') == 'Admin' %}
+          <a href="/admin" class="left-nav-item {% if request.path.startswith('/admin') %}active{% endif %}">
+            <span class="nav-icon">⚙️</span>
+            <span>Admin</span>
+          </a>
+          {% endif %}
+        </nav>
+      </aside>
+      
+      <!-- Main Content Area -->
+      <div class="main-content">
+        <!-- Top Bar -->
+        <header class="top-bar">
+          <div class="user-greeting">Hello, <strong>{{ request.session.get('user_id') }}</strong></div>
+          <form method="post" action="/logout" style="display:inline;">
+            <button type="submit" class="logout-btn">Logout</button>
+          </form>
+        </header>
+        
+        <!-- Page Content -->
+        <main class="page-content">
+          {% block content %}{% endblock %}
+        </main>
+      </div>
+    </div>
+    {% endif %}
+  </body>
+</html>

@@ -1,0 +1,247 @@
+{% extends 'base.html' %}
+{% block title %}Admin - Data Load{% endblock %}
+{% block content %}
+<!-- Loading Overlay -->
+<div id="loadingOverlay" class="loading-overlay">
+  <div class="loading-spinner">
+    <div class="spinner"></div>
+    <h3 id="loadingTitle">Processing...</h3>
+    <p id="loadingMessage">Please wait while we process your request</p>
+  </div>
+</div>
+
+<!-- Admin Tabs -->
+<div class="admin-tabs">
+  <a href="/admin" class="admin-tab">MCP Status</a>
+  <a href="/admin/url-picker" class="admin-tab active">Data Load</a>
+  <a href="/admin/kb-manager" class="admin-tab">KB Manager</a>
+  <a href="/admin/user-manager" class="admin-tab">User Manager</a>
+</div>
+
+<section class="card">
+  <h2>Upload Local File</h2>
+  <form id="uploadForm" enctype="multipart/form-data">
+    <label for="doc_name">Document Name (optional)</label>
+    <input id="doc_name" name="doc_name" type="text" />
+    <label for="file">Choose PDF or CSV</label>
+    <input id="file" name="file" type="file" accept=".pdf,.csv" required />
+    <button id="uploadBtn" type="submit">Upload and Ingest</button>
+  </form>
+  <div id="uploadProgressWrap" class="upload-progress hidden" aria-live="polite">
+    <div class="upload-progress-head">
+      <span id="uploadProgressLabel">Uploading...</span>
+      <span id="uploadProgressPercent">0%</span>
+    </div>
+    <div class="upload-progress-track">
+      <div id="uploadProgressBar" class="upload-progress-bar"></div>
+    </div>
+  </div>
+  <pre id="uploadOut"></pre>
+</section>
+
+<section class="card">
+  <h2>Load from URL</h2>
+  <form id="discoverForm">
+    <label for="url">Page URL</label>
+    <input id="url" name="url" type="url" required placeholder="https://example.com/page" />
+    <button type="submit">Find Files</button>
+  </form>
+  <div id="linksResult"></div>
+</section>
+
+<script>
+  /* --- Loading Overlay Control --- */
+  function showLoading(title, message) {
+    document.getElementById('loadingTitle').textContent = title;
+    document.getElementById('loadingMessage').textContent = message;
+    document.getElementById('loadingOverlay').classList.add('active');
+  }
+
+  function hideLoading() {
+    document.getElementById('loadingOverlay').classList.remove('active');
+  }
+
+  function updateLoading(title, message) {
+    document.getElementById('loadingTitle').textContent = title;
+    document.getElementById('loadingMessage').textContent = message;
+  }
+
+  /* --- Upload Local File --- */
+  function setUploadProgress(percent, label) {
+    const clamped = Math.max(0, Math.min(100, percent));
+    document.getElementById('uploadProgressWrap').classList.remove('hidden');
+    document.getElementById('uploadProgressBar').style.width = `${clamped}%`;
+    document.getElementById('uploadProgressPercent').textContent = `${Math.round(clamped)}%`;
+    document.getElementById('uploadProgressLabel').textContent = label;
+  }
+
+  function uploadWithProgress(formData) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/admin/upload-file');
+      xhr.upload.addEventListener('progress', (event) => {
+        if (!event.lengthComputable) return;
+        setUploadProgress((event.loaded / event.total) * 100, 'Uploading file...');
+      });
+      xhr.addEventListener('load', () => {
+        let payload = {};
+        try { payload = JSON.parse(xhr.responseText || '{}'); } catch (err) { payload = { error: 'Invalid server response' }; }
+        if (xhr.status >= 200 && xhr.status < 300) { resolve(payload); return; }
+        reject(payload);
+      });
+      xhr.addEventListener('error', () => reject({ error: 'Network error while uploading file' }));
+      xhr.send(formData);
+    });
+  }
+
+  document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const uploadBtn = document.getElementById('uploadBtn');
+    const fileInput = document.getElementById('file');
+    const fileName = fileInput?.files?.[0]?.name || 'file';
+    uploadBtn.disabled = true;
+    
+    showLoading('Uploading File', `Preparing ${fileName}...`);
+    setUploadProgress(1, `Preparing ${fileName}...`);
+    const fd = new FormData(e.target);
+    try {
+      updateLoading('Uploading File', 'Uploading to server...');
+      const data = await uploadWithProgress(fd);
+      updateLoading('Processing File', 'Ingesting into knowledge base...');
+      setUploadProgress(100, 'Upload complete. Processing...');
+      document.getElementById('uploadOut').textContent = JSON.stringify(data, null, 2);
+      setUploadProgress(100, 'Done');
+    } catch (err) {
+      const message = err?.error || err?.detail || 'Upload failed';
+      document.getElementById('uploadOut').textContent = JSON.stringify({ error: message }, null, 2);
+      setUploadProgress(2, 'Upload failed');
+    } finally {
+      uploadBtn.disabled = false;
+      hideLoading();
+    }
+  });
+
+  /* --- Load from URL --- */
+  const discoverForm = document.getElementById('discoverForm');
+
+  const updateSelectionCounter = () => {
+    const boxes = document.querySelectorAll('.doc-checkbox');
+    const selected = document.querySelectorAll('.doc-checkbox:checked').length;
+    const counter = document.getElementById('selectionCounter');
+    if (counter) counter.textContent = `Selected: ${selected} / ${boxes.length}`;
+  };
+
+  const setAllDocsChecked = (checked) => {
+    document.querySelectorAll('.doc-checkbox').forEach((box) => { box.checked = checked; });
+    updateSelectionCounter();
+  };
+
+  discoverForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(discoverForm);
+    const res = await fetch('/api/admin/extract-links', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    if (!res.ok) {
+      document.getElementById('linksResult').innerHTML = `<p>${data.error || 'Failed to extract links.'}</p>`;
+      return;
+    }
+
+    const links = data.links || [];
+    if (!links.length) {
+      document.getElementById('linksResult').innerHTML = '<p>No PDF/CSV links found.</p>';
+      return;
+    }
+
+    const items = links.map((l, idx) => `
+      <div class="list-item">
+        <div class="doc-row">
+          <label class="doc-check-label" for="c${idx}">
+            <input class="doc-checkbox" type="checkbox" id="c${idx}" data-href="${l.href}" data-name="${(l.text || '').replace(/"/g, '&quot;')}" checked />
+            <span class="doc-name">${l.text}</span>
+          </label>
+          <span class="doc-type">${l.file_type.toUpperCase()}</span>
+        </div>
+        <small class="doc-url">${l.href}</small>
+      </div>
+    `).join('');
+
+    document.getElementById('linksResult').innerHTML = `
+      <div class="card">
+        <h3>Discovered Files</h3>
+        <div class="bulk-actions">
+          <button id="selectAllBtn" type="button" class="secondary-btn">Select All</button>
+          <button id="deselectAllBtn" type="button" class="secondary-btn">Deselect All</button>
+          <span id="selectionCounter" class="selection-counter"></span>
+        </div>
+        <div id="ingestProgressWrap" class="upload-progress hidden" aria-live="polite">
+          <div class="upload-progress-head">
+            <span id="ingestProgressLabel">Preparing ingestion...</span>
+            <span id="ingestProgressPercent">0%</span>
+          </div>
+          <div class="upload-progress-track">
+            <div id="ingestProgressBar" class="upload-progress-bar"></div>
+          </div>
+        </div>
+        ${items}
+        <button id="ingestSelected">Add Selected to KB</button>
+        <pre id="ingestOut"></pre>
+      </div>
+    `;
+
+    const setIngestProgress = (percent, label) => {
+      const clamped = Math.max(0, Math.min(100, percent));
+      document.getElementById('ingestProgressWrap').classList.remove('hidden');
+      document.getElementById('ingestProgressBar').style.width = `${clamped}%`;
+      document.getElementById('ingestProgressPercent').textContent = `${Math.round(clamped)}%`;
+      document.getElementById('ingestProgressLabel').textContent = label;
+    };
+
+    document.getElementById('selectAllBtn').addEventListener('click', () => setAllDocsChecked(true));
+    document.getElementById('deselectAllBtn').addEventListener('click', () => setAllDocsChecked(false));
+    document.querySelectorAll('.doc-checkbox').forEach((cb) => cb.addEventListener('change', updateSelectionCounter));
+    updateSelectionCounter();
+
+    document.getElementById('ingestSelected').addEventListener('click', async () => {
+      const ingestBtn = document.getElementById('ingestSelected');
+      ingestBtn.disabled = true;
+      const checks = [...document.querySelectorAll('.doc-checkbox:checked')];
+      const total = checks.length;
+      if (!total) { setIngestProgress(0, 'Select at least one document.'); ingestBtn.disabled = false; return; }
+
+      const items = checks.map(c => ({ href: c.dataset.href, doc_name: c.dataset.name || c.dataset.href.split('/').pop() }));
+      try {
+        showLoading('Ingesting Documents', `Starting ingestion for ${total} document(s)...`);
+        setIngestProgress(5, `Starting ingestion for ${total} document(s)...`);
+        const startRes = await fetch('/api/admin/ingest-urls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+        const startData = await startRes.json();
+        if (!startRes.ok || !startData.job_id) throw startData;
+
+        const results = await new Promise((resolve, reject) => {
+          const interval = setInterval(async () => {
+            try {
+              const sr = await fetch(`/api/admin/ingest-status/${startData.job_id}`);
+              const s = await sr.json();
+              updateLoading('Ingesting Documents', s.label || 'Processing...');
+              setIngestProgress(Math.max(s.percent, 5), s.label);
+              if (s.status === 'done') { clearInterval(interval); resolve(s.results); }
+              else if (s.status === 'error') { clearInterval(interval); reject({ error: s.error }); }
+            } catch (e) { clearInterval(interval); reject(e); }
+          }, 2000);
+        });
+        updateLoading('Ingestion Complete', 'All documents have been processed successfully!');
+        setIngestProgress(100, 'Ingestion complete');
+        document.getElementById('ingestOut').textContent = JSON.stringify({ results }, null, 2);
+        // Keep overlay visible for 1 second to show success message
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      } catch (err) {
+        setIngestProgress(0, 'Ingestion failed');
+        document.getElementById('ingestOut').textContent = JSON.stringify({ error: err?.error || err?.detail || 'Failed' }, null, 2);
+      } finally { 
+        ingestBtn.disabled = false;
+        hideLoading();
+      }
+    });
+  });
+</script>
+{% endblock %}

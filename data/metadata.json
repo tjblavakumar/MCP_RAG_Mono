@@ -1,0 +1,64 @@
+{
+  "documents": [
+    {
+      "doc_id": "58283276-d470-45a6-8136-bcd9ef53a506",
+      "name": "Q4 2025 news release (PDF)",
+      "file_type": "pdf",
+      "source_url": "https://www.wellsfargo.com/assets/pdf/about/investor-relations/earnings/fourth-quarter-2025-earnings.pdf",
+      "source_file_path": "data\\uploads\\4c9c863d-78e5-4a17-b3e2-09a702c8215d.pdf",
+      "ingested_at": "2026-04-08T20:29:30.893150+00:00",
+      "chunk_count": 31,
+      "file_hash": "eb705b11a23063f858acdd1430b030dbf2ca4a7dc69f38cbe2d89039806cc76f"
+    },
+    {
+      "doc_id": "6c303400-c911-4eff-b990-39e642bfd66a",
+      "name": "Q4 2025 presentation (PDF)",
+      "file_type": "pdf",
+      "source_url": "https://www.wellsfargo.com/assets/pdf/about/investor-relations/earnings/fourth-quarter-2025-financial-results.pdf",
+      "source_file_path": "data\\uploads\\59d880c2-3d39-4b80-b199-d52f7d6aaa7d.pdf",
+      "ingested_at": "2026-04-08T20:29:40.668903+00:00",
+      "chunk_count": 43,
+      "file_hash": "73187fefc294a04b2a712e5ccd3470a9993fca5fbcb86b0013da5fa801bf7170"
+    },
+    {
+      "doc_id": "6cd00b06-dcc0-4d02-97fc-85e232cecbf8",
+      "name": "Q3 2025 news release (PDF)",
+      "file_type": "pdf",
+      "source_url": "https://www.wellsfargo.com/assets/pdf/about/investor-relations/earnings/third-quarter-2025-earnings.pdf",
+      "source_file_path": "data\\uploads\\f4c201fe-887d-4ca4-8a61-c6f75a3e6bf4.pdf",
+      "ingested_at": "2026-04-08T20:29:45.935004+00:00",
+      "chunk_count": 29,
+      "file_hash": "287289883855489470a6719ffad7b107a1ca1016b9ebdb1c51180bef81c57d9f"
+    },
+    {
+      "doc_id": "73f6030b-6de5-489d-9cff-0cea871df96e",
+      "name": "Q3 2025 presentation (PDF)",
+      "file_type": "pdf",
+      "source_url": "https://www.wellsfargo.com/assets/pdf/about/investor-relations/earnings/third-quarter-2025-presentation.pdf",
+      "source_file_path": "data\\uploads\\b43ef4e5-0cde-46a9-b880-b7f809490577.pdf",
+      "ingested_at": "2026-04-08T20:29:56.247349+00:00",
+      "chunk_count": 50,
+      "file_hash": "60ae67009f810177315670381f76d5e8bbf20e9101d08e05e35c68ae018093bb"
+    },
+    {
+      "doc_id": "07c6e8d4-d9a5-4cb2-9fa5-e576613ad21b",
+      "name": "Q2 2025 news release (PDF)",
+      "file_type": "pdf",
+      "source_url": "https://www.wellsfargo.com/assets/pdf/about/investor-relations/earnings/second-quarter-2025-earnings.pdf",
+      "source_file_path": "data\\uploads\\521278c9-f923-4cca-aaa2-9b123604839f.pdf",
+      "ingested_at": "2026-04-08T20:30:01.280655+00:00",
+      "chunk_count": 28,
+      "file_hash": "aa59f322786dac5a9d0735a8bd7a38138c46be607b1448eeb2adaaab477aa2a1"
+    },
+    {
+      "doc_id": "2fd82f08-e721-4713-97a5-b5c19c8aaf9d",
+      "name": "Q2 2025 presentation (PDF)",
+      "file_type": "pdf",
+      "source_url": "https://www.wellsfargo.com/assets/pdf/about/investor-relations/earnings/second-quarter-2025-financial-results.pdf",
+      "source_file_path": "data\\uploads\\17cd2590-d786-4b13-a577-af500fe1d554.pdf",
+      "ingested_at": "2026-04-08T20:30:08.872147+00:00",
+      "chunk_count": 35,
+      "file_hash": "35e84fbfe3d26c28073dace085590aa418ff2d5b3bf439be5ea2304a6a093061"
+    }
+  ]
+}

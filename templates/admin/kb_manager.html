@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% block title %}Admin - KB Manager{% endblock %}
+{% block content %}
+<!-- Admin Tabs -->
+<div class="admin-tabs">
+  <a href="/admin" class="admin-tab">MCP Status</a>
+  <a href="/admin/url-picker" class="admin-tab">Data Load</a>
+  <a href="/admin/kb-manager" class="admin-tab active">KB Manager</a>
+  <a href="/admin/user-manager" class="admin-tab">User Manager</a>
+</div>
+
+<section class="card">
+  <h2>Knowledge Base Documents</h2>
+  <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:1rem;">
+    <button id="refreshDocs" class="action-btn">Refresh</button>
+    <button id="saveBtn" class="action-btn action-btn-primary" style="display:none;">Save Changes</button>
+    <span id="pendingChanges" style="font-size:0.85rem;color:#ea580c;font-weight:600;display:none;"></span>
+  </div>
+  <div id="saveMessage" style="padding:0.75rem;border-radius:6px;margin-bottom:1rem;display:none;"></div>
+  <div id="docs"></div>
+</section>
+
+<script>
+  // Cache of doc_id -> groups with access
+  let permCache = {};
+  // Track pending changes: { docId: { hasReader: boolean } }
+  let pendingChanges = {};
+
+  async function loadDocPermissions(docId) {
+    const res = await fetch(`/api/admin/doc-permissions/${docId}`);
+    const data = await res.json();
+    return data.groups || [];
+  }
+
+  async function toggleReaderAccess(docId, grant) {
+    if (grant) {
+      await fetch('/api/admin/permissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group_name: 'Reader', doc_id: docId }),
+      });
+    } else {
+      await fetch(`/api/admin/permissions/Reader/${docId}`, { method: 'DELETE' });
+    }
+  }
+
+  function updatePendingChangesUI() {
+    const count = Object.keys(pendingChanges).length;
+    const saveBtn = document.getElementById('saveBtn');
+    const pendingMsg = document.getElementById('pendingChanges');
+    
+    if (count > 0) {
+      saveBtn.style.display = 'inline-flex';
+      pendingMsg.style.display = 'inline';
+      pendingMsg.textContent = `${count} unsaved change${count > 1 ? 's' : ''}`;
+    } else {
+      saveBtn.style.display = 'none';
+      pendingMsg.style.display = 'none';
+    }
+  }
+
+  function showMessage(text, isSuccess = true) {
+    const msgEl = document.getElementById('saveMessage');
+    msgEl.style.display = 'block';
+    msgEl.style.background = isSuccess ? '#f0fdf4' : '#fef2f2';
+    msgEl.style.color = isSuccess ? '#16a34a' : '#b91c1c';
+    msgEl.style.border = `1px solid ${isSuccess ? '#bbf7d0' : '#fecaca'}`;
+    msgEl.textContent = text;
+    
+    setTimeout(() => {
+      msgEl.style.display = 'none';
+    }, 4000);
+  }
+
+  async function loadDocs() {
+    const res = await fetch('/api/admin/kb-docs');
+    const data = await res.json();
+    const docs = data.documents || [];
+    if (!docs.length) {
+      document.getElementById('docs').innerHTML = '<p>No documents in KB.</p>';
+      return;
+    }
+
+    // Load permissions for all docs
+    const permPromises = docs.map(async (d) => {
+      const groups = await loadDocPermissions(d.doc_id);
+      permCache[d.doc_id] = groups;
+      return groups;
+    });
+    await Promise.all(permPromises);
+
+    document.getElementById('docs').innerHTML = docs.map(d => {
+      const groups = permCache[d.doc_id] || [];
+      const hasReader = groups.includes('Reader');
+      return `
+      <div class="list-item" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;">
+          <strong>${d.name}</strong><br/>
+          <span style="font-size:0.85rem;color:#666;">${d.file_type} | chunks: ${d.chunk_count}</span><br/>
+          <small style="color:#999;">${d.doc_id}</small>
+        </div>
+        <div style="display:flex;align-items:center;gap:1rem;">
+          <span style="font-size:0.8rem;color:#16a34a;" title="Admin always has access">&#x2713; Admin</span>
+          <label style="display:flex;align-items:center;gap:0.3rem;font-size:0.85rem;cursor:pointer;">
+            <input type="checkbox" ${hasReader ? 'checked' : ''}
+              data-doc-id="${d.doc_id}"
+              onchange="markPendingChange(this, '${d.doc_id}')" />
+            Reader
+          </label>
+          <button class="delete-icon-btn" onclick="deleteDoc('${d.doc_id}')" title="Delete document" aria-label="Delete ${d.name}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function markPendingChange(checkbox, docId) {
+    const currentGroups = permCache[docId] || [];
+    const originalHasReader = currentGroups.includes('Reader');
+    const newHasReader = checkbox.checked;
+    
+    // If changed from original, mark as pending
+    if (originalHasReader !== newHasReader) {
+      pendingChanges[docId] = { hasReader: newHasReader };
+    } else {
+      // If reverted to original, remove from pending
+      delete pendingChanges[docId];
+    }
+    
+    updatePendingChangesUI();
+  }
+
+  async function saveAllChanges() {
+    const saveBtn = document.getElementById('saveBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+    
+    try {
+      const changes = Object.entries(pendingChanges);
+      for (const [docId, change] of changes) {
+        await toggleReaderAccess(docId, change.hasReader);
+        // Update cache
+        if (change.hasReader) {
+          if (!permCache[docId].includes('Reader')) {
+            permCache[docId].push('Reader');
+          }
+        } else {
+          permCache[docId] = permCache[docId].filter(g => g !== 'Reader');
+        }
+      }
+      
+      // Clear pending changes
+      pendingChanges = {};
+      updatePendingChangesUI();
+      showMessage(`Successfully saved ${changes.length} change${changes.length > 1 ? 's' : ''}!`, true);
+    } catch (error) {
+      showMessage('Failed to save changes. Please try again.', false);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Changes';
+    }
+  }
+
+  async function deleteDoc(docId) {
+    if (!confirm('Delete this document and its permissions?')) return;
+    await fetch(`/api/admin/kb-docs/${docId}`, { method: 'DELETE' });
+    await loadDocs();
+  }
+
+  document.getElementById('refreshDocs').addEventListener('click', () => {
+    // Warn if there are unsaved changes
+    if (Object.keys(pendingChanges).length > 0) {
+      if (!confirm('You have unsaved changes. Refreshing will discard them. Continue?')) {
+        return;
+      }
+    }
+    pendingChanges = {};
+    updatePendingChangesUI();
+    loadDocs();
+  });
+  
+  document.getElementById('saveBtn').addEventListener('click', saveAllChanges);
+  
+  loadDocs();
+</script>
+{% endblock %}

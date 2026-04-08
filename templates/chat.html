@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block title %}Chat{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>RAG Chat</h2>
+  <form id="chatForm">
+    <textarea id="question" name="question" rows="4" required placeholder="Ask a question using your KB..."></textarea>
+    <button type="submit">Ask</button>
+  </form>
+</section>
+<section class="card" id="answerSection" style="display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+    <h3 style="margin:0;">Answer</h3>
+    <span id="confidenceBadge" style="padding:0.25rem 0.75rem;border-radius:999px;font-size:0.85rem;font-weight:600;"></span>
+  </div>
+  <div id="answerOut" style="line-height:1.6;"></div>
+  
+  <div id="sourcesSection" style="margin-top:1.5rem;display:none;">
+    <h4 style="margin:0 0 0.75rem;font-size:0.95rem;color:#4c6282;">Sources Used</h4>
+    <div id="sourcesOut"></div>
+  </div>
+  
+  <div id="followUpSection" style="margin-top:1.5rem;display:none;">
+    <h4 style="margin:0 0 0.75rem;font-size:0.95rem;color:#4c6282;">Follow-up Questions</h4>
+    <div id="followUpOut"></div>
+  </div>
+</section>
+
+<section class="card" id="citationsSection" style="display:none;">
+  <h3>Document Citations</h3>
+  <div id="citationsOut"></div>
+</section>
+
+<script>
+  document.getElementById('chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const question = document.getElementById('question').value.trim();
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Thinking...';
+    
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question }),
+      });
+      const data = await res.json();
+      
+      // Show answer section
+      document.getElementById('answerSection').style.display = 'block';
+      
+      // Display answer
+      document.getElementById('answerOut').textContent = data.answer || 'No answer available.';
+      
+      // Display confidence badge with explanation
+      const confidence = data.confidence || 'medium';
+      const confidenceBadge = document.getElementById('confidenceBadge');
+      
+      // Generate confidence explanation
+      let confidenceExplanation = '';
+      if (confidence === 'high') {
+        confidenceExplanation = 'The context directly and fully answers the question';
+      } else if (confidence === 'medium') {
+        confidenceExplanation = 'The context partially answers the question';
+      } else {
+        confidenceExplanation = 'The context is only tangentially related to the question';
+      }
+      
+      confidenceBadge.innerHTML = `
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <span>${confidence.charAt(0).toUpperCase() + confidence.slice(1)} Confidence</span>
+          <span style="cursor:help;" title="${confidenceExplanation}">ℹ️</span>
+        </div>
+      `;
+      confidenceBadge.style.background = confidence === 'high' ? '#dcfce7' : confidence === 'medium' ? '#fef3c7' : '#fee2e2';
+      confidenceBadge.style.color = confidence === 'high' ? '#166534' : confidence === 'medium' ? '#92400e' : '#991b1b';
+      
+      // Display sources
+      const sources = data.sources || [];
+      if (sources.length > 0) {
+        document.getElementById('sourcesSection').style.display = 'block';
+        const sourcesHTML = sources.map((s, idx) => `
+          <div style="background:#f8fbff;border:1px solid #d2dbea;border-radius:8px;padding:0.75rem;margin-bottom:0.5rem;">
+            <div style="font-weight:600;color:#0f766e;margin-bottom:0.25rem;">${s.source_ref}</div>
+            <div style="font-size:0.9rem;color:#4c6282;font-style:italic;">"${s.relevant_excerpt}"</div>
+          </div>
+        `).join('');
+        document.getElementById('sourcesOut').innerHTML = sourcesHTML;
+      } else {
+        document.getElementById('sourcesSection').style.display = 'none';
+      }
+      
+      // Display follow-up suggestions
+      const followUps = data.follow_up_suggestions || [];
+      if (followUps.length > 0) {
+        document.getElementById('followUpSection').style.display = 'block';
+        const followUpHTML = followUps.map((q) => `
+          <button onclick="askFollowUp('${q.replace(/'/g, "\\'")}')" 
+                  style="display:block;width:100%;text-align:left;background:#f3f8ff;border:1px solid #d2dbea;border-radius:6px;padding:0.65rem;margin-bottom:0.5rem;cursor:pointer;font-size:0.9rem;color:#1f3758;transition:background 150ms ease;"
+                  onmouseover="this.style.background='#e7eefc'" 
+                  onmouseout="this.style.background='#f3f8ff'">
+            💡 ${q}
+          </button>
+        `).join('');
+        document.getElementById('followUpOut').innerHTML = followUpHTML;
+      } else {
+        document.getElementById('followUpSection').style.display = 'none';
+      }
+      
+      // Display citations
+      const citations = data.citations || [];
+      if (citations.length > 0) {
+        document.getElementById('citationsSection').style.display = 'block';
+        const items = citations.map((c) => {
+          const pageText = c.page_number ? `Page ${c.page_number}` : 'Page unknown';
+          return `<li><strong>${c.doc_name || 'Unknown document'}</strong> - ${pageText}</li>`;
+        }).join('');
+        document.getElementById('citationsOut').innerHTML = `<ul>${items}</ul>`;
+      } else {
+        document.getElementById('citationsSection').style.display = 'none';
+      }
+    } catch (error) {
+      document.getElementById('answerSection').style.display = 'block';
+      document.getElementById('answerOut').textContent = 'Error: ' + (error.message || 'Failed to get response');
+      document.getElementById('confidenceBadge').innerHTML = 'Error';
+      document.getElementById('confidenceBadge').style.background = '#fee2e2';
+      document.getElementById('confidenceBadge').style.color = '#991b1b';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Ask';
+    }
+  });
+  
+  function askFollowUp(question) {
+    document.getElementById('question').value = question;
+    document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+  }
+</script>
+{% endblock %}
