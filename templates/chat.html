@@ -45,7 +45,29 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question }),
       });
-      const data = await res.json();
+      let data = await res.json();
+      
+      // Check if the entire response is a JSON string that needs parsing
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch (e) {
+          // If parsing fails, treat it as plain text
+        }
+      }
+      
+      // Check if answer field contains JSON string
+      if (data.answer && typeof data.answer === 'string' && data.answer.trim().startsWith('{')) {
+        try {
+          const parsedAnswer = JSON.parse(data.answer);
+          // If the answer is a JSON object with the expected structure, use it
+          if (parsedAnswer.answer) {
+            data = parsedAnswer;
+          }
+        } catch (e) {
+          // If parsing fails, use the original data
+        }
+      }
       
       // Show answer section
       document.getElementById('answerSection').style.display = 'block';

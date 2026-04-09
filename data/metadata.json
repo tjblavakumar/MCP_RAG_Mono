@@ -59,6 +59,26 @@
       "ingested_at": "2026-04-08T20:30:08.872147+00:00",
       "chunk_count": 35,
       "file_hash": "35e84fbfe3d26c28073dace085590aa418ff2d5b3bf439be5ea2304a6a093061"
+    },
+    {
+      "doc_id": "c1a46871-05be-434b-95ad-7a447759e468",
+      "name": "Earnings Release PDF",
+      "file_type": "pdf",
+      "source_url": "https://d1io3yog0oux5.cloudfront.net/_f7b35527a01d7afdcce4efda6188ad8c/bankofamerica/db/806/10472/earnings_release/The+Press+Release_4Q25_ADA.pdf",
+      "source_file_path": "data\\uploads\\c76869f3-dbb0-47fc-8508-710a9f25b699.pdf",
+      "ingested_at": "2026-04-09T16:21:54.339137+00:00",
+      "chunk_count": 64,
+      "file_hash": "1c6c2e78b54df5906366993927a03c477da1567de7fedf0c2fc59e6be259f9f9"
+    },
+    {
+      "doc_id": "a751a8ec-cc7e-4602-98e3-2689f24ba0a8",
+      "name": "Earnings Release PDF",
+      "file_type": "pdf",
+      "source_url": "https://d1io3yog0oux5.cloudfront.net/_f7b35527a01d7afdcce4efda6188ad8c/bankofamerica/db/806/10411/earnings_release/The+Press+Release_3Q25_ADA.pdf",
+      "source_file_path": "data\\uploads\\ac517423-0987-4955-9b6d-6236fb14e046.pdf",
+      "ingested_at": "2026-04-09T16:22:10.686576+00:00",
+      "chunk_count": 64,
+      "file_hash": "e4f5daed40543e262cb16222acac2c42ec6ba7d709927a7816aadb173a26423b"
     }
   ]
 }

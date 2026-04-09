@@ -286,20 +286,36 @@ class RAGService:
     def _parse_structured_response(self, raw: str) -> dict[str, Any]:
         """Parse the LLM's structured JSON response, falling back gracefully."""
         cleaned = raw.strip()
+        
+        # Remove markdown code fences
         if cleaned.startswith("```json"):
             cleaned = cleaned[7:]
-        if cleaned.startswith("```"):
+        elif cleaned.startswith("```"):
             cleaned = cleaned[3:]
         if cleaned.endswith("```"):
             cleaned = cleaned[:-3]
         cleaned = cleaned.strip()
 
+        # Try to parse the cleaned response
         try:
             parsed = json.loads(cleaned)
             if isinstance(parsed, dict):
                 return parsed
         except (json.JSONDecodeError, ValueError):
             pass
+
+        # Try to find JSON object in the text
+        # Look for the first { and last } to extract JSON
+        start_idx = cleaned.find('{')
+        end_idx = cleaned.rfind('}')
+        if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+            try:
+                json_str = cleaned[start_idx:end_idx + 1]
+                parsed = json.loads(json_str)
+                if isinstance(parsed, dict):
+                    return parsed
+            except (json.JSONDecodeError, ValueError):
+                pass
 
         # Fallback: return the raw text as the answer
         return {"answer": raw, "confidence": "medium", "sources": [], "follow_up_suggestions": []}
