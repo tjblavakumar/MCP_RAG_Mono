@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     # Access control
     session_secret_key: str = Field(default="change-me-in-production", alias="SESSION_SECRET_KEY")
     access_control_db: str = Field(default="./data/access_control.db", alias="ACCESS_CONTROL_DB")
+    # Shared login password (read from the environment, never committed). Empty = no password (local dev only).
+    web_app_password: str = Field(default="", alias="WEB_APP_PASSWORD")
+    # Alternative to WEB_APP_PASSWORD: path of a file holding the password (for example a Docker secret)
+    web_app_password_file: str = Field(default="", alias="WEB_APP_PASSWORD_FILE")
+    # Mark the session cookie Secure (set when served over HTTPS, e.g. behind CloudFront)
+    session_https_only: bool = Field(default=False, alias="SESSION_HTTPS_ONLY")
 
     @property
     def upload_path(self) -> Path:
@@ -33,4 +39,7 @@ class Settings(BaseSettings):
 
 
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    if not settings.web_app_password and settings.web_app_password_file:
+        settings.web_app_password = Path(settings.web_app_password_file).read_text(encoding="utf-8").strip()
+    return settings

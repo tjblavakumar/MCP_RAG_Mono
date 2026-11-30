@@ -1,0 +1,52 @@
+# Build for the host architecture (works on arm64 and amd64):
+#   docker compose build
+# Required environment (see .env.example; never commit real values):
+#   MCP_API_KEY, WEB_APP_PASSWORD, SESSION_SECRET_KEY
+# AWS credentials: on an EC2 host the instance role is used. Elsewhere pass AWS_* in the environment.
+# Seed the demo documents after the first start:
+#   docker compose exec mcp_server python -m seed.seed_kb
+services:
+  mcp_server:
+    build:
+      context: .
+      dockerfile: mcp_server/Dockerfile
+    image: yoda-mcp:local
+    restart: unless-stopped
+    environment:
+      LLM_PROVIDER: bedrock
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      BEDROCK_CHAT_MODEL: ${BEDROCK_CHAT_MODEL:-us.anthropic.claude-haiku-4-5-20251001-v1:0}
+      BEDROCK_EMBEDDING_MODEL: ${BEDROCK_EMBEDDING_MODEL:-amazon.titan-embed-text-v2:0}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      MCP_API_KEY: ${MCP_API_KEY:?set MCP_API_KEY}
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - mcp_data:/app/data
+    mem_limit: 768m
+
+  web_app:
+    build:
+      context: .
+      dockerfile: web_app/Dockerfile
+    image: yoda-web:local
+    restart: unless-stopped
+    depends_on:
+      - mcp_server
+    environment:
+      MCP_SERVER_BASE_URL: http://mcp_server:8001
+      WEB_APP_PASSWORD: ${WEB_APP_PASSWORD:?set WEB_APP_PASSWORD}
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:?set SESSION_SECRET_KEY}
+      SESSION_HTTPS_ONLY: ${SESSION_HTTPS_ONLY:-0}
+    ports:
+      - "8002:8002"
+    volumes:
+      - mcp_data:/app/data
+      - web_data:/app/webdata
+    mem_limit: 192m
+
+volumes:
+  mcp_data:
+  web_data:

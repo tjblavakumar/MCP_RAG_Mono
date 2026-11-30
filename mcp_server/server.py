@@ -1,9 +1,13 @@
 import logging
 import traceback
+from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 
+from mcp_server.config import get_mcp_settings
+from mcp_server.mcp_guard import McpGuard, check_key
+from mcp_server.mcp_tools import READ_ONLY_TOOLS, build_mcp
 from mcp_server.models.schemas import (
     ChatRequest,
     ExtractLinksRequest,
@@ -13,6 +17,7 @@ from mcp_server.models.schemas import (
     ToolPayload,
 )
 from mcp_server.services.rag import embed_progress
+from mcp_server.tools import kb_ops
 from mcp_server.tools.kb_ops import (
     kb_chat,
     kb_chat_structured,
@@ -35,7 +40,41 @@ logging.getLogger("boto3").setLevel(logging.WARNING)
 logging.getLogger("urllib3").setLevel(logging.WARNING)
 
 
-app = FastAPI(title="Local MCP Server", version="0.2.0")
+_settings = get_mcp_settings()
+mcp = build_mcp()
+_mcp_asgi = mcp.streamable_http_app()  # serves POST /mcp (Streamable HTTP, stateless JSON)
+
+if not _settings.mcp_api_key:
+    logger.error("MCP_API_KEY is not set: /mcp and /kb/status answer 503 (fail closed)")
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    async with mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Local MCP Server", version="0.2.0", lifespan=_lifespan)
+
+
+def _require_key(x_yoda_key: str | None = Header(default=None)) -> None:
+    status = check_key(x_yoda_key, _settings.mcp_api_key)
+    if status == 503:
+        raise HTTPException(status_code=503, detail="mcp_disabled")
+    if status != 200:
+        logger.warning("kb/status auth failed")
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+
+@app.get("/kb/status")
+def kb_status(_: None = Depends(_require_key)) -> dict[str, Any]:
+    health = kb_ops.kb_health()
+    return {
+        "ok": True,
+        "document_count": health["document_count"],
+        "chunk_count": health["chunk_count"],
+        "tools": list(READ_ONLY_TOOLS),
+    }
 
 
 # ── Health & Progress ───────────────────────────────────────────────
@@ -245,3 +284,7 @@ def rest_chat(request: ChatRequest) -> dict[str, Any]:
 @app.post("/extract-links")
 def rest_extract_links(request: ExtractLinksRequest) -> dict[str, Any]:
     return url_extract_links(url=request.url)
+
+
+# Real MCP endpoint (read-only tools, shared-secret guard). Mounted last so the REST routes above win.
+app.mount("/", McpGuard(_mcp_asgi, lambda: _settings.mcp_api_key))

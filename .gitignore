@@ -1,9 +1,12 @@
-.venv/
+﻿.venv/
 venv/
 __pycache__/
 *.pyc
 .env
-data/chroma/
-data/uploads/
-data/access_control.db
+.pytest_cache/
 .vscode/
+# Local runtime state (never committed)
+data/
+*.db
+*.db-shm
+*.db-wal

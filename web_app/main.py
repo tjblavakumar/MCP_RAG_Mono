@@ -13,12 +13,20 @@ from web_app.routers.chat import router as chat_router
 from web_app.services.access_control import AccessControlService
 
 settings = get_settings()
+if settings.web_app_password and settings.session_secret_key == "change-me-in-production":
+    raise RuntimeError("SESSION_SECRET_KEY must be set when WEB_APP_PASSWORD is set")
+
 app = FastAPI(title="Local MCP RAG Assistant", version="0.2.0")
 
 # Middleware stack (execution order: Session → Auth → App)
 # add_middleware wraps in reverse order, so add Auth first, then Session
 app.add_middleware(AuthEnforcementMiddleware)
-app.add_middleware(SessionMiddleware, secret_key=settings.session_secret_key)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret_key,
+    https_only=settings.session_https_only,
+    same_site="lax",
+)
 
 # Mount static BEFORE adding auth middleware wrapper
 app.mount("/static", StaticFiles(directory="static"), name="static")

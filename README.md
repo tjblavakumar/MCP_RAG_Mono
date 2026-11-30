@@ -18,7 +18,7 @@ Monorepo containing two independent packages:
 - MCP validation page for server health and tool manifest.
 - Chat endpoint that queries KB and returns user-friendly citations.
 - Group-based access control (Admin / Reader groups).
-- Simple user ID login (no password required).
+- User ID login with an optional shared password (`WEB_APP_PASSWORD`).
 - Document-level permission management from KB Manager page.
 - Admin users automatically get access to all newly ingested documents.
 - Reader users only see documents explicitly granted to their group.
@@ -165,10 +165,50 @@ When a user asks a question, the web app:
 4. The MCP server applies a ChromaDB `where` filter so only permitted chunks are retrieved.
 5. Restricted content never reaches the LLM.
 
+## Use from Mahalo (real MCP endpoint)
+
+`mcp_server` also serves a real MCP endpoint at `POST /mcp` (official MCP Python SDK, Streamable HTTP, stateless JSON).
+It publishes **read-only tools only**: `kb_list_docs`, `kb_query`, `kb_chat_structured`, `kb_health`. Ingest, delete
+and link extraction stay in YODA's own UI and REST API and are never MCP tools.
+
+- Every `/mcp` and `/kb/status` request needs the header `X-Yoda-Key: <key>` (or `X-Yoda-Key: Bearer <key>`, the form
+  AgentCore Gateway sends). The key is read from the `MCP_API_KEY` environment variable. When it is not set the
+  endpoint answers 503 (fails closed). A wrong or missing key gets 401.
+- `GET /kb/status` returns document and chunk counts and the tool list (used by Mahalo's Connections page).
+- The REST endpoints (ingest, delete) have no authentication: never publish port 8001. Put a proxy in front that
+  forwards only `/mcp` and `/kb/status` to `mcp_server`.
+- Embeddings and chat use AWS Bedrock (`amazon.titan-embed-text-v2:0`, `us.anthropic.claude-haiku-4-5-20251001-v1:0`).
+  With no `AWS_ACCESS_KEY_ID` set, boto3 uses its default chain (for example the EC2 instance role). No OpenAI key is needed.
+
+## Web UI password
+
+Set `WEB_APP_PASSWORD` (or `WEB_APP_PASSWORD_FILE`, a path to a file holding it) to require a password on the login
+page, and set `SESSION_SECRET_KEY` to a random value (the app refuses to start with the default secret when a password
+is set). One shared password applies to every user id. With neither variable set the login asks for a user id only
+(local development). Never commit a real password.
+
+## Docker
+
+```bash
+export MCP_API_KEY=... WEB_APP_PASSWORD=... SESSION_SECRET_KEY=...
+docker compose build            # builds for the host architecture (arm64 or amd64)
+docker compose up -d
+docker compose exec mcp_server python -m seed.seed_kb   # load the demo documents (see seed/README.md)
+```
+
+`mcp_server` is published on 127.0.0.1 only; the web UI is on port 8002.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
 ## Notes
 
 - URL discovery scans only direct links present in the page HTML.
-- The MCP server has no authentication — it's a local backend tool server.
+- The MCP server's REST API has no authentication — it's a local backend tool server. Only `/mcp` and `/kb/status` are key-protected.
 - Access control data is stored in `data/access_control.db` (SQLite).
 - **Admin group** has automatic access to all documents without requiring explicit permissions.
 - **Reader group** requires explicit permission grants for each document (managed via KB Manager).

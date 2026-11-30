@@ -12,6 +12,19 @@ logger = logging.getLogger("rag_service")
 embed_progress: dict[str, Any] = {"status": "idle", "current": 0, "total": 0, "label": ""}
 
 
+def bedrock_credential_kwargs(settings: Any) -> dict[str, str]:
+    """Explicit credentials only when both are set; otherwise boto3 uses its default chain (instance role)."""
+    if settings.aws_access_key_id and settings.aws_secret_access_key:
+        kwargs = {
+            "aws_access_key_id": settings.aws_access_key_id,
+            "aws_secret_access_key": settings.aws_secret_access_key,
+        }
+        if settings.aws_session_token:
+            kwargs["aws_session_token"] = settings.aws_session_token
+        return kwargs
+    return {}
+
+
 class RAGService:
     def __init__(self, storage: StorageService) -> None:
         self.settings = get_mcp_settings()
@@ -26,12 +39,13 @@ class RAGService:
         else:
             import boto3
             logger.info("Initializing Bedrock client: region=%s, embed=%s", self.settings.aws_region, self.settings.bedrock_embedding_model)
+            from botocore.config import Config
+
             self.bedrock = boto3.client(
                 "bedrock-runtime",
                 region_name=self.settings.aws_region,
-                aws_access_key_id=self.settings.aws_access_key_id,
-                aws_secret_access_key=self.settings.aws_secret_access_key,
-                aws_session_token=self.settings.aws_session_token or None,
+                config=Config(retries={"max_attempts": 8, "mode": "adaptive"}, read_timeout=120),
+                **bedrock_credential_kwargs(self.settings),
             )
         logger.info("LLM provider ready: %s", self.provider)
 

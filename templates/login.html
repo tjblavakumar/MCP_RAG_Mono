@@ -36,7 +36,8 @@
         font-weight: 600;
         font-size: 0.9rem;
       }
-      .login-card input[type="text"] {
+      .login-card input[type="text"],
+      .login-card input[type="password"] {
         width: 100%;
         padding: 0.6rem 0.75rem;
         border: 1px solid #ccc;
@@ -74,13 +75,17 @@
       <div class="login-card">
         <h2>YODA</h2>
         <p class="subtitle">Your Own Data's Assistant</p>
-        <p class="subtitle" style="margin-top:-0.75rem;font-size:0.85rem;">Enter your User ID to continue</p>
+        <p class="subtitle" style="margin-top:-0.75rem;font-size:0.85rem;">{% if password_required %}Enter your User ID and password to continue{% else %}Enter your User ID to continue{% endif %}</p>
         {% if error %}
         <div class="login-error">{{ error }}</div>
         {% endif %}
         <form method="post" action="/login">
           <label for="user_id">User ID</label>
           <input type="text" id="user_id" name="user_id" placeholder="e.g. admin" required autofocus />
+          {% if password_required %}
+          <label for="password" style="margin-top:0.75rem;">Password</label>
+          <input type="password" id="password" name="password" autocomplete="current-password" required />
+          {% endif %}
           <button type="submit">Sign In</button>
         </form>
       </div>

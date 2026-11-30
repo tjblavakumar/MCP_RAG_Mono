@@ -1,7 +1,7 @@
-# Combined requirements — installs both MCP server and web app dependencies.
+# Combined requirements - installs both MCP server and web app dependencies.
 # For individual packages see mcp_server/requirements.txt and web_app/requirements.txt.
 fastapi==0.115.0
-uvicorn==0.30.6
+uvicorn==0.34.0
 jinja2==3.1.4
 python-multipart==0.0.9
 requests==2.32.3
@@ -11,7 +11,8 @@ chromadb==1.5.5
 boto3>=1.35.0
 openai>=1.46.0
 pypdf==4.3.1
-pandas==2.2.3
 python-dotenv==1.0.1
 pydantic-settings==2.5.2
 itsdangerous==2.2.0
+mcp==1.30.0
+fpdf2>=2.8.0

@@ -15,7 +15,7 @@ class MCPSettings(BaseSettings):
     aws_secret_access_key: str = Field(default="", alias="AWS_SECRET_ACCESS_KEY")
     aws_session_token: str = Field(default="", alias="AWS_SESSION_TOKEN")
     aws_region: str = Field(default="us-east-1", alias="AWS_REGION")
-    bedrock_chat_model: str = Field(default="anthropic.claude-3-haiku-20240307-v1:0", alias="BEDROCK_CHAT_MODEL")
+    bedrock_chat_model: str = Field(default="us.anthropic.claude-haiku-4-5-20251001-v1:0", alias="BEDROCK_CHAT_MODEL")
     bedrock_embedding_model: str = Field(default="amazon.titan-embed-text-v2:0", alias="BEDROCK_EMBEDDING_MODEL")
 
     # OpenAI
@@ -31,6 +31,8 @@ class MCPSettings(BaseSettings):
     # Server
     mcp_host: str = Field(default="127.0.0.1", alias="MCP_HOST")
     mcp_port: int = Field(default=8001, alias="MCP_PORT")
+    # Shared secret for /mcp and /kb/status (empty = endpoints disabled, fails closed)
+    mcp_api_key: str = Field(default="", alias="MCP_API_KEY")
 
     # Limits
     max_upload_mb: int = Field(default=50, alias="MAX_UPLOAD_MB")

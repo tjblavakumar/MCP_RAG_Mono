@@ -1,0 +1,11 @@
+{
+  "file": "ffiec_information_security.pdf",
+  "title": "FFIEC IT Examination Handbook - Information Security (September 2016)",
+  "official_url": "https://ithandbook.ffiec.gov/it-booklets/information-security/",
+  "copy_url": "https://ithandbook.ffiec.gov/it-booklets/information-security/",
+  "retrieved_on": "2026-11-30",
+  "retrieved_by": "user, browser download",
+  "sha256": "64c4726ae64c3ef7a34f5d60d31097f030417eae8dd36dcf19aff095eec7c050",
+  "page_count": 98,
+  "license_note": "Public domain, US government work. ffiec.gov blocks automated downloads (CAPTCHA), so this copy is vendored."
+}
