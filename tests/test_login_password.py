@@ -67,3 +67,20 @@ def test_password_can_come_from_a_file(tmp_path, monkeypatch):
     monkeypatch.setenv("WEB_APP_PASSWORD", "")
     monkeypatch.setenv("WEB_APP_PASSWORD_FILE", str(secret_file))
     assert get_settings().web_app_password == "file-password-dummy"
+
+
+def test_empty_or_missing_password_file_fails_startup(monkeypatch, tmp_path):
+    from web_app.config import get_settings
+
+    monkeypatch.setenv("WEB_APP_PASSWORD", "")
+    empty = tmp_path / "pw"
+    empty.write_text("\n", encoding="utf-8")
+    monkeypatch.setenv("WEB_APP_PASSWORD_FILE", str(empty))
+    with pytest.raises(ValueError):
+        get_settings()
+    monkeypatch.setenv("WEB_APP_PASSWORD_FILE", str(tmp_path / "missing"))
+    with pytest.raises(ValueError):
+        get_settings()
+    empty.write_text("from-file\n", encoding="utf-8")
+    monkeypatch.setenv("WEB_APP_PASSWORD_FILE", str(empty))
+    assert get_settings().web_app_password == "from-file"

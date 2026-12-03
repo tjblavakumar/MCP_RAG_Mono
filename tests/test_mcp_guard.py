@@ -59,3 +59,15 @@ def test_other_bodies_pass_unchanged():
 def test_oversized_body_is_rejected():
     status, _ = _call(lambda: "k", {"x-yoda-key": "k"}, b"x" * (256 * 1024 + 1))
     assert status == 413
+
+
+def test_array_body_prefix_is_stripped_and_length_matches():
+    body = json.dumps([
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "yoda-kb___kb_query"}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+    ]).encode()
+    status, seen = _call(lambda: "k", {"x-yoda-key": "k", "content-length": str(len(body))}, body)
+    assert status == 200
+    parsed = json.loads(seen["body"])
+    assert parsed[0]["params"]["name"] == "kb_query"
+    assert seen["headers"][b"content-length"] == str(len(seen["body"])).encode()

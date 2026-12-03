@@ -41,5 +41,10 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     settings = Settings()
     if not settings.web_app_password and settings.web_app_password_file:
-        settings.web_app_password = Path(settings.web_app_password_file).read_text(encoding="utf-8").strip()
+        password_file = Path(settings.web_app_password_file)
+        if not password_file.is_file():
+            raise ValueError("WEB_APP_PASSWORD_FILE is set but the file does not exist")
+        settings.web_app_password = password_file.read_text(encoding="utf-8").strip()
+        if not settings.web_app_password:
+            raise ValueError("WEB_APP_PASSWORD_FILE is set but the file is empty")
     return settings
